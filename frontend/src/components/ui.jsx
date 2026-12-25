@@ -1,11 +1,13 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
+import { Link } from 'react-router-dom'
 import {
   AlertCircle,
   ChevronLeft,
   ChevronRight,
   Inbox,
   Loader2,
+  Lock,
   RefreshCw,
   Search,
   X,
@@ -146,6 +148,20 @@ export function EmptyState({ title, description, action, icon: Icon = Inbox }) {
 }
 
 export function ErrorState({ error, onRetry }) {
+  if (error?.status === 402) {
+    return (
+      <div className="card flex flex-col items-center px-5 py-10 text-center">
+        <div className="grid h-12 w-12 place-items-center rounded-2xl bg-brand-soft text-brand">
+          <Lock size={22} />
+        </div>
+        <h3 className="mt-4 text-sm font-semibold text-ink">Premium feature</h3>
+        <p className="mt-1.5 max-w-md text-sm text-muted">Your trial has ended. Upgrade to unlock live incidents, all cities and route alerts.</p>
+        <Link to="/pricing" className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-brand-strong px-5 text-sm font-semibold text-white">
+          Upgrade to Premium
+        </Link>
+      </div>
+    )
+  }
   return (
     <div className="card flex flex-col items-center px-5 py-10 text-center">
       <div className="grid h-12 w-12 place-items-center rounded-2xl bg-danger/12 text-danger">

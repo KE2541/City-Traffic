@@ -1,5 +1,6 @@
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -7,7 +8,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 # Configure settings BEFORE importing the app so pydantic-settings picks them up.
-TEST_DB_PATH = (ROOT / "test_traffic.db").as_posix()
+TEST_DB_PATH = (Path(tempfile.gettempdir()) / "test_traffic.db").as_posix()
 os.environ["DATABASE_URL"] = f"sqlite:///{TEST_DB_PATH}"
 os.environ["SECRET_KEY"] = "test-secret-key-not-for-production-use"
 os.environ["ALGORITHM"] = "HS256"
@@ -21,7 +22,16 @@ os.environ["CORS_ORIGINS"] = "*"
 import pytest
 from fastapi.testclient import TestClient
 
+from sqlalchemy import event
+
 from app.database import Base, engine
+
+@event.listens_for(engine, "connect")
+def _fast_test_sqlite(dbapi_connection, _record):
+    cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA journal_mode=MEMORY")
+    cursor.execute("PRAGMA synchronous=OFF")
+    cursor.close()
 from app.main import app
 
 

@@ -20,6 +20,7 @@ import { CitiesPage } from './pages/CitiesPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { SettingsPage } from './pages/SettingsPage'
 import { AdminPage } from './pages/AdminPage'
+import { PricingPage } from './pages/PricingPage'
 
 function NotFound() {
   return (
@@ -53,6 +54,7 @@ export default function App() {
                 <Route path="/incidents" element={<IncidentsPage />} />
                 <Route path="/cities" element={<CitiesPage />} />
                 <Route path="/profile" element={<ProfilePage />} />
+                <Route path="/pricing" element={<PricingPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/admin" element={<AdminPage />} />
               </Route>

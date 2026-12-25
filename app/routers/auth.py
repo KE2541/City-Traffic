@@ -30,6 +30,7 @@ from app.security import (
     hash_password_reset_token,
     verify_password,
 )
+from app.subscription_service import get_or_create_trial
 from app.templating import templates
 
 from app.utils import safe_next_path
@@ -278,6 +279,7 @@ async def signup(request: Request, db: Session = Depends(get_db)):
     db.add(user)
     db.commit()
     db.refresh(user)
+    get_or_create_trial(db, user)
 
     if is_json:
         return _auth_json_response(user, status_code=status.HTTP_201_CREATED)

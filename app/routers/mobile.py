@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import City, Incident, Route, User
+from app.premium import FREE_CITY, is_entitled, require_premium
 from app.schemas import CityOut, IncidentOut, RouteLiveOut
 from app.serializers import incident_to_out, route_to_live
 
@@ -36,7 +37,7 @@ def mobile_config(_: User = Depends(get_current_user)):
 def mobile_cities(
     search: str | None = Query(None, max_length=120),
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    _: User = Depends(require_premium),
 ):
     query = select(City)
     if search and search.strip():
@@ -52,9 +53,11 @@ def mobile_sync(
     search: str | None = Query(None, max_length=120),
     limit: int = Query(100, ge=1, le=100),
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    user: User = Depends(get_current_user),
 ):
     route_query = select(Route).options(selectinload(Route.updates))
+    if not is_entitled(db, user):
+        route_query = route_query.where(Route.city.ilike(FREE_CITY))
     if city and city.strip().lower() not in {"all", ""}:
         route_query = route_query.where(Route.city.ilike(city.strip()))
     if search and search.strip():
@@ -67,7 +70,7 @@ def mobile_sync(
         )
     routes = db.scalars(route_query.order_by(Route.city, Route.name).limit(limit)).all()
 
-    incident_query = select(Incident).options(joinedload(Incident.route))
+    incident_query = select(Incident).options(joinedload(Incident.route)).where(Incident.created_at >= datetime.now(timezone.utc) - timedelta(hours=48))
     if city and city.strip().lower() not in {"all", ""}:
         incident_query = incident_query.where(
             Incident.route.has(Route.city.ilike(city.strip()))
@@ -77,5 +80,5 @@ def mobile_sync(
     return {
         "synced_at": datetime.now(timezone.utc).isoformat(),
         "routes": [route_to_live(route) for route in routes],
-        "incidents": [incident_to_out(incident) for incident in incidents],
+        "incidents": [incident_to_out(i) for i in incidents] if is_entitled(db, user) else [],
     }

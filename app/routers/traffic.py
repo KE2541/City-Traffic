@@ -1,10 +1,11 @@
-﻿from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import City, Route, User
+from app.premium import FREE_CITY, is_entitled, require_premium
 from app.schemas import CityOut, PaginatedRoutesOut, RouteLiveOut
 from app.serializers import route_to_live
 
@@ -36,9 +37,11 @@ def live_traffic(
     city: str | None = Query(None, max_length=80),
     search: str | None = Query(None, max_length=120),
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    user: User = Depends(get_current_user),
 ):
     filters = []
+    if not is_entitled(db, user):
+        filters.append(func.lower(Route.city) == FREE_CITY.lower())
     if city and city.strip().lower() not in {"all", ""}:
         filters.append(func.lower(Route.city) == city.strip().lower())
     search_filter = _search_filter((search or "").strip())
@@ -71,7 +74,7 @@ def city_options(
     search: str | None = Query(None, max_length=120),
     limit: int = Query(500, ge=1, le=500),
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    _: User = Depends(require_premium),
 ):
     query = select(City)
     if search and search.strip():
@@ -87,9 +90,11 @@ def city_options(
 def route_options(
     city: str | None = Query(None, max_length=80),
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    user: User = Depends(get_current_user),
 ):
     query = select(Route)
+    if not is_entitled(db, user):
+        query = query.where(func.lower(Route.city) == FREE_CITY.lower())
     if city and city.strip().lower() not in {"all", ""}:
         query = query.where(func.lower(Route.city) == city.strip().lower())
     routes = db.scalars(query.order_by(Route.name.asc(), Route.id.asc())).all()
@@ -100,7 +105,7 @@ def route_options(
 def route_detail(
     route_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    _: User = Depends(require_premium),
 ):
     route = db.scalar(
         select(Route)

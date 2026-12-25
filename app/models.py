@@ -195,3 +195,69 @@ class PasswordResetToken(Base):
         if current.tzinfo is None:
             current = current.replace(tzinfo=timezone.utc)
         return expires_at <= current
+
+class SubscriptionPlan(str, Enum):
+    MONTHLY = "monthly"
+    YEARLY = "yearly"
+
+class SubscriptionStatus(str, Enum):
+    TRIALING = "trialing"
+    ACTIVE = "active"
+    PAST_DUE = "past_due"
+    EXPIRED = "expired"
+    CANCELED = "canceled"
+
+class PaymentProvider(str, Enum):
+    NONE = "none"
+    MPESA = "mpesa"
+    STRIPE = "stripe"
+    PAYPAL = "paypal"
+
+class Subscription(Base):
+    __tablename__ = "subscriptions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
+    )
+    plan: Mapped[SubscriptionPlan] = mapped_column(
+        SAEnum(SubscriptionPlan, native_enum=False, length=16),
+        default=SubscriptionPlan.MONTHLY, nullable=False,
+    )
+    status: Mapped[SubscriptionStatus] = mapped_column(
+        SAEnum(SubscriptionStatus, native_enum=False, length=16),
+        default=SubscriptionStatus.TRIALING, nullable=False, index=True,
+    )
+    currency: Mapped[str] = mapped_column(String(3), default="KES", nullable=False)
+    # minor units: KES 100 = 10000, USD 1 = 100
+    amount_minor: Mapped[int] = mapped_column(Integer, default=10000, nullable=False)
+    country: Mapped[str | None] = mapped_column(String(2), nullable=True)
+    phone: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    provider: Mapped[PaymentProvider] = mapped_column(
+        SAEnum(PaymentProvider, native_enum=False, length=16),
+        default=PaymentProvider.NONE, nullable=False,
+    )
+    provider_customer_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    provider_subscription_id: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    auto_renew: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    trial_ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    current_period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+class Payment(Base):
+    __tablename__ = "payments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    provider: Mapped[PaymentProvider] = mapped_column(
+        SAEnum(PaymentProvider, native_enum=False, length=16), nullable=False
+    )
+    provider_tx_id: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
+    amount_minor: Mapped[int] = mapped_column(Integer, nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="pending", nullable=False, index=True)
+    raw_payload: Mapped[str | None] = mapped_column(String(4000), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

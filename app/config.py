@@ -44,6 +44,31 @@ class Settings(BaseSettings):
     admin_api_key: str = "dev-admin-key-change-me"
     traffic_simulation_interval_seconds: int = 60
 
+    frontend_base_url: str = "http://127.0.0.1:5173"
+
+    # M-Pesa Daraja
+    mpesa_env: str = "sandbox"
+    mpesa_consumer_key: str = ""
+    mpesa_consumer_secret: str = ""
+    mpesa_shortcode: str = "174379"
+    mpesa_passkey: str = ""
+    mpesa_callback_url: str = ""
+    mpesa_callback_secret: str = ""
+
+    # Stripe
+    stripe_secret_key: str = ""
+    stripe_webhook_secret: str = ""
+    stripe_price_monthly: str = ""
+    stripe_price_yearly: str = ""
+
+    # PayPal
+    paypal_env: str = "sandbox"
+    paypal_client_id: str = ""
+    paypal_client_secret: str = ""
+    paypal_webhook_id: str = ""
+    paypal_plan_monthly: str = ""
+    paypal_plan_yearly: str = ""
+
     @field_validator("database_url")
     @classmethod
     def normalize_database_url(cls, value: str) -> str:

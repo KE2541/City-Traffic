@@ -15,7 +15,7 @@ from app.config import settings
 from app.database import Base, SessionLocal, engine
 from app.envelope import JSONEnvelopeMiddleware
 from app.ip_ban import IPBanMiddleware
-from app.routers import admin, auth, incidents, mobile, pages, traffic
+from app.routers import admin, auth, incidents, mobile, pages, subscriptions, traffic
 from app.security_headers import SecurityHeadersMiddleware
 from app.seed import (
     ensure_admin_user,
@@ -113,6 +113,7 @@ def swagger_oauth2_redirect():
 
 
 app.include_router(auth.router)
+app.include_router(subscriptions.router)
 app.include_router(pages.router)
 app.include_router(traffic.router)
 app.include_router(incidents.router)
