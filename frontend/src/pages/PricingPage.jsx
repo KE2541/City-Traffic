@@ -22,12 +22,14 @@ export function PricingPage() {
     const params = new URLSearchParams(window.location.search)
     const subId = localStorage.getItem('paypal_sub_id')
     if (params.get('paypal')) setCountry('INTL')
-    if (params.get('paypal') === 'success' && subId) {
+    if (params.get('paypal') === 'success') {
       setPaying(true); setPayMessage('Confirming PayPal payment…')
       ;(async () => {
+        const sid = subId || (await api.get('/api/subscription/paypal/latest').catch(() => ({data:{}}))).data.subscription_id
+        if (!sid) { setPayMessage('No PayPal checkout found for this account. Start checkout again.'); setPaying(false); return }
         for (let i = 0; i < 20; i++) {
           try {
-            const { data: st } = await api.get(`/api/subscription/paypal/status/${subId}`)
+            const { data: st } = await api.get(`/api/subscription/paypal/status/${sid}`)
             if (st.payment_status === 'success') {
               setSub(st.subscription); setPayMessage('Payment received. Premium active.')
               localStorage.removeItem('paypal_sub_id'); break
