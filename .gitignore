@@ -13,3 +13,6 @@ frontend/dist/
 .env.example.bak
 project_structure.txt
 requirements_backup.txt
+.env.*
+!.env.example
+*.bak*
