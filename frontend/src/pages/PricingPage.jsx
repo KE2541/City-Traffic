@@ -72,7 +72,7 @@ export function PricingPage() {
   async function payPaypal() {
     setPaying(true); setPayMessage('')
     try {
-      const { data } = await api.post('/api/subscription/paypal/subscribe', { plan })
+      const { data } = await api.post('/api/subscription/paypal/subscribe', { plan }, { timeout: 60000 })
       localStorage.setItem('paypal_sub_id', data.subscription_id)
       window.location.href = data.approval_url
     } catch (e) { setPayMessage(getErrorMessage(e)); setPaying(false) }
