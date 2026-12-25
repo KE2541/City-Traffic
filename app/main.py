@@ -184,8 +184,10 @@ DIST_DIR = APP_DIR.parent / "frontend" / "dist"
 if (DIST_DIR / "assets").is_dir():
     app.mount("/assets", StaticFiles(directory=str(DIST_DIR / "assets")), name="assets")
 
-@app.get("/{path:path}", include_in_schema=False)
-def spa(path: str):
+@app.api_route("/{path:path}", methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)
+def spa(path: str, request: Request):
+    if request.method not in ("GET", "HEAD"):
+        return JSONResponse({"detail": "Not found"}, status_code=404)
     if path.startswith(("api/", "auth/", "static/", "docs", "redoc", "health", "ws")):
         return JSONResponse({"detail": "Not found"}, status_code=404)
     candidate = (DIST_DIR / path).resolve()

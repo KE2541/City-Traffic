@@ -18,7 +18,7 @@ def test_security_headers_on_api_and_html(client):
     assert "frame-ancestors 'none'" in page.headers["content-security-policy"]
     assert "script-src 'self'" in page.headers["content-security-policy"]
 
-    asset = client.get("/static/js/app.js")
+    asset = client.get("/static/vendor/swagger-ui/swagger-ui.css")
     assert asset.status_code == 200
     assert asset.headers["x-content-type-options"] == "nosniff"
 

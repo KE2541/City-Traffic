@@ -103,12 +103,11 @@ def test_mobile_integration_endpoints(client, auth_headers):
 
 
 def test_admin_panel_requires_admin_role(client, auth_headers, admin_headers):
-    denied = client.get("/admin", headers=auth_headers)
+    denied = client.get("/api/admin/cities", headers=auth_headers)
     assert denied.status_code == 403
 
-    allowed = client.get("/admin", headers=admin_headers)
+    allowed = client.get("/api/admin/cities", headers=admin_headers)
     assert allowed.status_code == 200, allowed.text
-    assert "Traffic administration" in allowed.text
 
 
 def test_admin_can_create_city_and_route_and_sync(client, admin_headers):
