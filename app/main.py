@@ -15,7 +15,7 @@ from app.config import settings
 from app.database import Base, SessionLocal, engine
 from app.envelope import JSONEnvelopeMiddleware
 from app.ip_ban import IPBanMiddleware
-from app.routers import admin, auth, incidents, mobile, pages, subscriptions, traffic
+from app.routers import admin, auth, incidents, mobile, subscriptions, traffic
 from app.security_headers import SecurityHeadersMiddleware
 from app.seed import (
     ensure_admin_user,
@@ -114,7 +114,6 @@ def swagger_oauth2_redirect():
 
 app.include_router(auth.router)
 app.include_router(subscriptions.router)
-app.include_router(pages.router)
 app.include_router(traffic.router)
 app.include_router(incidents.router)
 app.include_router(mobile.router)
@@ -232,3 +231,17 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
         "Unhandled error on %s %s", request.method, request.url.path, exc_info=exc
     )
     return _error_response(request, 500, None)
+
+
+DIST_DIR = APP_DIR.parent / "frontend" / "dist"
+if (DIST_DIR / "assets").is_dir():
+    app.mount("/assets", StaticFiles(directory=str(DIST_DIR / "assets")), name="assets")
+
+@app.get("/{path:path}", include_in_schema=False)
+def spa(path: str):
+    if path.startswith(("api/", "auth/", "static/", "docs", "redoc", "health", "ws")):
+        return JSONResponse({"detail": "Not found"}, status_code=404)
+    candidate = (DIST_DIR / path).resolve()
+    if path and candidate.is_file() and DIST_DIR.resolve() in candidate.parents:
+        return FileResponse(candidate)
+    return FileResponse(DIST_DIR / "index.html", media_type="text/html")
