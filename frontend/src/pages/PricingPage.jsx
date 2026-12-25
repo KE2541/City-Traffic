@@ -19,6 +19,31 @@ export function PricingPage() {
   const [payMessage, setPayMessage] = useState('')
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const subId = localStorage.getItem('paypal_sub_id')
+    if (params.get('paypal')) setCountry('INTL')
+    if (params.get('paypal') === 'success' && subId) {
+      setPaying(true); setPayMessage('Confirming PayPal payment…')
+      ;(async () => {
+        for (let i = 0; i < 20; i++) {
+          try {
+            const { data: st } = await api.get(`/api/subscription/paypal/status/${subId}`)
+            if (st.payment_status === 'success') {
+              setSub(st.subscription); setPayMessage('Payment received. Premium active.')
+              localStorage.removeItem('paypal_sub_id'); break
+            }
+            if (st.payment_status === 'failed') { setPayMessage('PayPal payment failed. Try again.'); break }
+          } catch { /* keep polling */ }
+          if (i === 19) setPayMessage('Still confirming. Refresh this page in a minute.')
+          await new Promise((r) => setTimeout(r, 3000))
+        }
+        setPaying(false)
+        window.history.replaceState({}, '', window.location.pathname)
+      })()
+    } else if (params.get('paypal') === 'cancel') {
+      setPayMessage('PayPal checkout cancelled.')
+      window.history.replaceState({}, '', window.location.pathname)
+    }
     api.get('/api/subscription/me')
       .then(({ data }) => { setSub(data); if (data.currency === 'USD') setCountry('INTL') })
       .catch(setError)
@@ -105,11 +130,11 @@ export function PricingPage() {
           </div>
         ) : (
           <div className="mt-5 grid gap-2">
-            {PLANS[country].methods.map((m) => (
-              <button key={m} disabled className="min-h-11 rounded-xl bg-brand-strong px-5 text-sm font-semibold text-white opacity-50">
-                Pay with {m} (coming next step)
-              </button>
-            ))}
+            <button onClick={payPaypal} disabled={paying}
+              className="min-h-11 rounded-xl bg-brand-strong px-5 text-sm font-semibold text-white disabled:opacity-50">
+              {paying ? 'Redirecting to PayPal…' : `Pay USD ${price.toLocaleString()} with PayPal`}
+            </button>
+            {payMessage && <p className="text-sm text-muted">{payMessage}</p>}
           </div>
         )}
         <p className="mt-3 text-xs text-muted">7-day free trial, no payment upfront. 3-day grace period after expiry.</p>
