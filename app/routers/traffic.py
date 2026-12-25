@@ -11,6 +11,10 @@ from app.serializers import route_to_live
 
 router = APIRouter(prefix="/api/traffic", tags=["traffic"])
 
+def _gate_city(db, user, city):
+    if city and city.strip().lower() not in {"all", "", FREE_CITY.lower()} and not is_entitled(db, user):
+        raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, "Premium required for this city")
+
 
 def _search_filter(search: str):
     terms = [term for term in search.replace(",", " ").split() if term]
@@ -39,6 +43,7 @@ def live_traffic(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
+    _gate_city(db, user, city)
     filters = []
     if not is_entitled(db, user):
         filters.append(func.lower(Route.city) == FREE_CITY.lower())
@@ -92,6 +97,7 @@ def route_options(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
+    _gate_city(db, user, city)
     query = select(Route)
     if not is_entitled(db, user):
         query = query.where(func.lower(Route.city) == FREE_CITY.lower())

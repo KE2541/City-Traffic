@@ -52,7 +52,7 @@ export function DashboardPage() {
   const { user } = useAuth()
   const { settings } = useSettings()
   const { version } = useLive()
-  const [city, setCity] = useState('')
+  const [city, setCity] = useState('Nairobi')
   const [filter, setFilter] = useState('ALL')
   const [reportOpen, setReportOpen] = useState(false)
   const [selectedRoute, setSelectedRoute] = useState(null)
