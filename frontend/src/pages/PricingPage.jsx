@@ -27,8 +27,6 @@ export function PricingPage() {
       ;(async () => {
         const sid = subId || (await api.get('/api/subscription/paypal/latest').catch(() => ({data:{}}))).data.subscription_id
         if (!sid) { setPayMessage('No PayPal checkout found for this account. Start checkout again.'); setPaying(false); return }
-        const sid = subId || (await api.get('/api/subscription/paypal/latest').catch(() => ({data:{}}))).data.subscription_id
-        if (!sid) { setPayMessage('No PayPal checkout found for this account. Start checkout again.'); setPaying(false); return }
         for (let i = 0; i < 20; i++) {
           try {
             const { data: st } = await api.get(`/api/subscription/paypal/status/${sid}`)
