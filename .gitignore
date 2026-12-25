@@ -1,0 +1,15 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.db
+*.sqlite3
+.env
+.pytest_cache/
+test_traffic.db
+.venv-wsl/
+node_modules/
+frontend/dist/
+.env.example.bak
+project_structure.txt
+requirements_backup.txt

@@ -1,0 +1,39 @@
+substitutions:
+  _REGION: us-central1
+  _SERVICE: city-traffic
+  _APP_BASE_URL: https://city-traffic-xxxxxx-uc.a.run.app
+  _CORS_ORIGINS: https://city-traffic-xxxxxx-uc.a.run.app
+
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -t
+      - gcr.io/$PROJECT_ID/${_SERVICE}:$SHORT_SHA
+      - .
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - push
+      - gcr.io/$PROJECT_ID/${_SERVICE}:$SHORT_SHA
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - ${_SERVICE}
+      - --image=gcr.io/$PROJECT_ID/${_SERVICE}:$SHORT_SHA
+      - --region=${_REGION}
+      - --platform=managed
+      - --port=8000
+      - --allow-unauthenticated
+      - --max-instances=10
+      - --set-env-vars=ENVIRONMENT=production,APP_BASE_URL=${_APP_BASE_URL},CORS_ORIGINS=${_CORS_ORIGINS},COOKIE_SECURE=true,HSTS_ENABLED=true,SECURITY_HEADERS_ENABLED=true,LOGIN_BAN_ENABLED=true,TRUST_PROXY_HEADERS=true
+      - --set-secrets=SECRET_KEY=city-traffic-secret-key:latest,DATABASE_URL=city-traffic-database-url:latest,ADMIN_EMAIL=city-traffic-admin-email:latest,ADMIN_PASSWORD=city-traffic-admin-password:latest,ADMIN_API_KEY=city-traffic-admin-api-key:latest
+
+images:
+  - gcr.io/$PROJECT_ID/${_SERVICE}:$SHORT_SHA
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+
+timeout: 1800s

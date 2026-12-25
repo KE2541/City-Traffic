@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">City Traffic Updates</string>
+    <string name="title_activity_main">City Traffic Updates</string>
+    <string name="package_name">com.citytraffic.app</string>
+    <string name="custom_url_scheme">com.citytraffic.app</string>
+</resources>

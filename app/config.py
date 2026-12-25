@@ -1,0 +1,65 @@
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=str(BASE_DIR / ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    app_name: str = "City Traffic Updates"
+    environment: str = "development"
+    app_base_url: str = "http://127.0.0.1:8000"
+
+    secret_key: str = "dev-insecure-secret-change-me"
+    algorithm: str = "HS256"
+    access_token_expire_minutes: int = 30
+    refresh_token_expire_days: int = 7
+    password_reset_token_expire_minutes: int = 30
+    cookie_secure: bool = False
+    cors_origins: str = "*"
+
+    security_headers_enabled: bool = True
+    hsts_enabled: bool = False
+    hsts_max_age_seconds: int = 31536000
+    login_ban_enabled: bool = True
+    login_ban_threshold: int = 10
+    login_ban_window_minutes: int = 10
+    login_ban_duration_minutes: int = 30
+    trust_proxy_headers: bool = False
+
+    database_url: str = f"sqlite:///{(BASE_DIR / 'traffic.db').as_posix()}"
+
+    admin_email: str = "admin@citytraffic.app"
+    admin_password: str = "Admin1234!"
+
+    admin_api_key: str = "dev-admin-key-change-me"
+    traffic_simulation_interval_seconds: int = 60
+
+    @field_validator("database_url")
+    @classmethod
+    def normalize_database_url(cls, value: str) -> str:
+        url = value.strip()
+        if url.startswith("postgres://"):
+            url = "postgresql+psycopg://" + url[len("postgres://") :]
+        elif url.startswith("postgresql://") and "+" not in url.split("://", 1)[0]:
+            url = "postgresql+psycopg://" + url[len("postgresql://") :]
+        if url.startswith("sqlite") and "sqlite:///" in url and ":memory:" not in url:
+            return url
+        return url
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+settings = get_settings()

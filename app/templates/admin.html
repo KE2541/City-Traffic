@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+
+{% block title %}Admin panel{% endblock %}
+{% block body_class %}admin-page{% endblock %}
+
+{% block main %}
+<section class="page-head">
+  <div>
+    <span class="eyebrow">Back office · Live sync</span>
+    <h1>Traffic administration</h1>
+    <p class="muted">Manage cities, routes, traffic updates, incidents, and users. Changes broadcast instantly.</p>
+  </div>
+  <div class="page-head-actions">
+    <span class="live-status" id="admin-sync-status" data-state="loading">
+      <span class="live-dot" aria-hidden="true"></span>
+      <span id="admin-sync-label">Connecting live feed…</span>
+    </span>
+  </div>
+</section>
+
+<div id="admin-alert" class="alert alert-error" role="alert" hidden></div>
+<div id="admin-success" class="alert alert-success" role="status" hidden></div>
+
+<section class="admin-stats" aria-label="Overview">
+  <div class="card stat-card"><span>Users</span><strong id="stat-users">–</strong></div>
+  <div class="card stat-card"><span>Cities</span><strong id="stat-cities">–</strong></div>
+  <div class="card stat-card"><span>Routes</span><strong id="stat-routes">–</strong></div>
+  <div class="card stat-card"><span>Updates</span><strong id="stat-traffic_updates">–</strong></div>
+  <div class="card stat-card"><span>Incidents</span><strong id="stat-incidents">–</strong></div>
+  <div class="card stat-card"><span>Open</span><strong id="stat-open_incidents">–</strong></div>
+</section>
+
+<section class="admin-section card" aria-labelledby="admin-city-title">
+  <div class="admin-section-head">
+    <div>
+      <h2 id="admin-city-title">Cities</h2>
+      <p class="muted">Add any city so motorists can select it for live updates.</p>
+    </div>
+    <button class="btn btn-secondary btn-sm" id="refresh-admin" type="button">Refresh all</button>
+  </div>
+  <form id="city-form" class="admin-form form" novalidate>
+    <div class="admin-form-grid">
+      <label>City <input name="name" type="text" required maxlength="120" placeholder="e.g. Nairobi"></label>
+      <label>Country <input name="country" type="text" required maxlength="120" placeholder="e.g. Kenya"></label>
+      <label>Timezone <input name="timezone" type="text" required maxlength="80" placeholder="Africa/Nairobi"></label>
+      <label>Latitude <input name="latitude" type="number" step="any" required min="-90" max="90"></label>
+      <label>Longitude <input name="longitude" type="number" step="any" required min="-180" max="180"></label>
+    </div>
+    <button class="btn btn-primary btn-sm" type="submit">Add city</button>
+  </form>
+  <div id="admin-cities" class="admin-list" aria-live="polite">Loading cities…</div>
+</section>
+
+<section class="admin-section card" aria-labelledby="admin-route-title">
+  <div class="admin-section-head">
+    <div>
+      <h2 id="admin-route-title">Routes and live traffic</h2>
+      <p class="muted">Add searchable roads and publish an update to every connected client.</p>
+    </div>
+    <button class="btn btn-secondary btn-sm" id="simulate-session" type="button">Simulate update</button>
+  </div>
+  <form id="route-form" class="admin-form form" novalidate>
+    <div class="admin-form-grid">
+      <label>Road / route <input name="name" type="text" required maxlength="120" placeholder="e.g. Langata Road"></label>
+      <label>City <input name="city" type="text" required maxlength="80" placeholder="Nairobi"></label>
+      <label>Start point <input name="start_point" type="text" required maxlength="160"></label>
+      <label>End point <input name="end_point" type="text" required maxlength="160"></label>
+      <label>Distance (km) <input name="distance_km" type="number" step="0.1" required min="0.1"></label>
+    </div>
+    <button class="btn btn-primary btn-sm" type="submit">Add route</button>
+  </form>
+  <div id="admin-routes" class="admin-list" aria-live="polite">Loading routes…</div>
+</section>
+
+<section class="admin-section card" aria-labelledby="admin-incident-title">
+  <div class="admin-section-head">
+    <div>
+      <h2 id="admin-incident-title">Incident moderation</h2>
+      <p class="muted">Resolve or remove reports. Status changes broadcast instantly.</p>
+    </div>
+  </div>
+  <div id="admin-incidents" class="admin-list" aria-live="polite">Loading incidents…</div>
+</section>
+
+<section class="admin-section card" aria-labelledby="admin-users-title">
+  <div class="admin-section-head">
+    <div>
+      <h2 id="admin-users-title">Users</h2>
+      <p class="muted">Control access and administrator roles.</p>
+    </div>
+  </div>
+  <div id="admin-users" class="admin-list" aria-live="polite">Loading users…</div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/admin.js" defer></script>
+{% endblock %}
