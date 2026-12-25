@@ -5,6 +5,7 @@ import {
   BellRing,
   Building2,
   CircleUserRound,
+  Crown,
   LayoutDashboard,
   LogOut,
   Settings,
@@ -29,6 +30,7 @@ const MAIN_NAV = [
   { to: '/traffic', label: 'Live traffic', icon: Activity },
   { to: '/incidents', label: 'Incidents', icon: BellRing },
   { to: '/cities', label: 'Cities', icon: Building2 },
+  { to: '/pricing', label: 'Premium', icon: Crown },
 ]
 
 const MOBILE_NAV = [
@@ -43,6 +45,7 @@ const TITLES = {
   '/dashboard': 'Overview',
   '/traffic': 'Live traffic',
   '/incidents': 'Incidents',
+  '/pricing': 'Premium',
   '/cities': 'Cities',
   '/profile': 'Profile',
   '/settings': 'Settings',
