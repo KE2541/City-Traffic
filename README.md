@@ -2,13 +2,14 @@
 
 A FastAPI app that shows live traffic conditions for searchable roads in cities
 around the world, lets motorists report incidents, and pushes real-time updates
-to connected web and native mobile clients over WebSockets. The UI is
-server-rendered with Jinja2 and progressively enhanced with vanilla JavaScript.
+to connected web and native mobile clients over WebSockets. The UI is a React
+single-page app in `frontend/` (also packaged for Android with Capacitor),
+served by FastAPI from `frontend/dist` in production.
 
 ## Features
 
-- Responsive **mobile view**, **PC view**, and an automatic layout that adapts to
-  the device. Use the **Auto / Mobile / PC** switch in the dashboard toolbar.
+- Responsive layout that adapts to phones, tablets, and desktops,
+  plus an Android build via Capacitor.
 - Email/password signup and login with JWT access + refresh tokens stored in
   secure, HTTP-only cookies. Bearer tokens also work for Android/iOS clients.
 - City selector covering cities worldwide, with server-side city filtering.
@@ -21,7 +22,7 @@ server-rendered with Jinja2 and progressively enhanced with vanilla JavaScript.
 - PWA support: installable manifest, theme color, icon, and offline app shell.
 - Native mobile integration endpoints under `/api/mobile/*`, configurable CORS,
   and WebSocket token authentication via `?token=...`.
-- Back-office **admin panel** at `/admin` with role-based access for managing
+- Role-based **admin area** in the SPA, backed by `/api/admin/*`, for managing
   cities, routes, traffic updates, incidents, and users. Admin changes are
   broadcast instantly to the front end over `/ws/traffic`.
 - No demo account. Sign up normally, or use the seeded back-office administrator.
@@ -30,45 +31,47 @@ server-rendered with Jinja2 and progressively enhanced with vanilla JavaScript.
 
 - FastAPI + Starlette + Uvicorn
 - SQLAlchemy 2.0 (SQLite by default, PostgreSQL in Docker)
-- Jinja2 templates, hand-written CSS/JS, PWA service worker
+- React 19, React Router, Vite, Tailwind CSS, Capacitor (Android), PWA service worker
 - Pydantic v2 / pydantic-settings for configuration
 - PyJWT + bcrypt for authentication
 - pytest + FastAPI TestClient for tests
 
 ## Project structure
-
 ```
+main.py              # ASGI entry point (uvicorn main:app)
 app/
-  main.py          # App factory, lifespan, CORS, health check, error handlers
-  config.py        # Settings loaded from environment / .env
-  database.py      # Engine + session factory
-  models.py        # User, City, Route, TrafficUpdate, Incident
-  schemas.py       # Pydantic request/response models
-   security.py      # Password hashing + JWT helpers
-   security_headers.py # Security response headers / CSP
-   ip_ban.py        # Failed-login IP bans (fail2ban)
-   dependencies.py  # Auth dependencies
-  admin_auth.py    # Admin role dependency
-  seed.py          # Administrator, cities, routes, incidents
-  simulator.py     # Random traffic update generator
-  ws.py            # WebSocket connection manager + broadcasts
-  routers/         # auth, traffic, incidents, mobile, admin, pages
-  templates/       # base, login, signup, dashboard, admin, error
-  static/          # css, js, PWA manifest/icon/service worker
+  main.py            # App factory, lifespan, CORS, health check, SPA serving
+  config.py          # Settings loaded from environment / .env
+  database.py        # Engine + session factory
+  models.py          # User, City, Route, TrafficUpdate, Incident, subscriptions
+  schemas.py         # Pydantic request/response models
+  security.py        # Password hashing + JWT helpers
+  security_headers.py # Security response headers / CSP
+  ip_ban.py          # Failed-login IP bans
+  dependencies.py    # Auth dependencies
+  admin_auth.py      # Admin role dependency
+  premium.py         # Subscription / premium gating
+  mpesa_service.py, paypal_service.py, stripe_service.py  # Payments
+  subscription_service.py
+  seed.py            # Administrator, cities, routes, incidents
+  simulator.py       # Random traffic update generator
+  ws.py              # WebSocket connection manager + broadcasts
+  routers/           # auth, traffic, incidents, mobile, admin, subscriptions
+frontend/            # React SPA (Vite + Capacitor); build output in frontend/dist
 scripts/
   simulate_traffic.py
-tests/
-  conftest.py, test_auth.py, test_traffic.py, test_features.py, test_security.py
-alembic/versions/
-  0001_initial.py, 0002_global_cities_admin.py
+tests/               # auth, traffic, features, security, websocket, paypal, docs
+alembic/versions/    # 0001 initial, 0002 global cities/admin, 0003 subscriptions
 deploy/
   server-hardening.sh, letsencrypt.sh
 cloudbuild.yaml      # Docker build + Cloud Run deploy
+docker-compose.yml
+netlify.toml         # Optional static hosting for the SPA
 ```
 
 ## Setup
 
-Requires Python 3.11+ (tested on 3.12).
+Requires Python 3.11+ (tested on 3.12) and Node.js 20+ for the frontend.
 
 ```powershell
 python -m venv .venv
@@ -90,7 +93,7 @@ All settings are loaded from environment variables (or `.env`) by `app/config.py
 
 | Variable | Purpose | Default |
 | --- | --- | --- |
-| `APP_NAME` | Display name used in templates | `City Traffic Updates` |
+| `APP_NAME` | Display name used by the app | `City Traffic Updates` |
 | `ENVIRONMENT` | Environment label | `development` |
 | `APP_BASE_URL` | Base URL for password reset links | `http://127.0.0.1:8000` |
 | `SECRET_KEY` | JWT signing secret | insecure dev value |
@@ -131,7 +134,14 @@ was used, stamp the original schema first:
 .\.venv\Scripts\alembic.exe upgrade head
 ```
 
-Open <http://127.0.0.1:8000>.
+Build the SPA once so FastAPI can serve it, then open <http://127.0.0.1:8000>:
+
+```bash
+cd frontend && npm install && npm run build && cd ..
+```
+
+For frontend development instead, run `npm run dev` in `frontend/`; Vite
+serves the SPA and proxies API calls to the backend.
  On first start the database is seeded with global
 cities, searchable roads (including Langata, Kiambu, Jogoo, and Limuru roads),
 incidents, and one administrator account.
@@ -143,9 +153,9 @@ There is no demo account. Create a motorist account from `/signup`.
 The seeded back-office administrator uses `ADMIN_EMAIL` / `ADMIN_PASSWORD` from
 your `.env`. Change the password after first login.
 
-### Admin panel
+### Admin area
 
-Visit `/admin` while logged in as an administrator. The panel supports:
+Open `/admin` in the app while logged in as an administrator. It supports:
 
 - add cities for any part of the world;
 - add/delete routes and publish traffic updates;
@@ -164,7 +174,7 @@ python scripts/simulate_traffic.py --interval 30
 
 The script calls `POST /api/admin/simulate` with the `X-Admin-Key` header. To
 simulate for a specific city, add `--url` with a query string or use the
-`/api/admin/simulate/session` endpoint from the admin panel.
+`/api/admin/simulate/session` endpoint from the admin area.
 
 ## Mobile and native integration
 
