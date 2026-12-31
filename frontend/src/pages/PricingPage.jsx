@@ -14,31 +14,56 @@ export function PricingPage() {
   const [error, setError] = useState(null)
   const [country, setCountry] = useState('KE')
   const [plan, setPlan] = useState('monthly')
-  const [phone, setPhone] = useState('')
+  const [code, setCode] = useState('')
+  const [copied, setCopied] = useState('')
   const [paying, setPaying] = useState(false)
   const [payMessage, setPayMessage] = useState('')
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const subId = localStorage.getItem('paypal_sub_id')
+    if (params.get('paypal')) setCountry('INTL')
+    if (params.get('paypal') === 'success') {
+      setPaying(true); setPayMessage('Confirming PayPal payment…')
+      ;(async () => {
+        const sid = subId || (await api.get('/api/subscription/paypal/latest').catch(() => ({data:{}}))).data.subscription_id
+        if (!sid) { setPayMessage('No PayPal checkout found for this account. Start checkout again.'); setPaying(false); return }
+        for (let i = 0; i < 20; i++) {
+          try {
+            const { data: st } = await api.get(`/api/subscription/paypal/status/${sid}`)
+            if (st.payment_status === 'success') {
+              setSub(st.subscription); setPayMessage('Payment received. Premium active.')
+              localStorage.removeItem('paypal_sub_id'); break
+            }
+            if (st.payment_status === 'failed') { setPayMessage('PayPal payment failed. Try again.'); break }
+          } catch { /* keep polling */ }
+          if (i === 19) setPayMessage('Still confirming. Refresh this page in a minute.')
+          await new Promise((r) => setTimeout(r, 3000))
+        }
+        setPaying(false)
+        window.history.replaceState({}, '', window.location.pathname)
+      })()
+    } else if (params.get('paypal') === 'cancel') {
+      setPayMessage('PayPal checkout cancelled.')
+      window.history.replaceState({}, '', window.location.pathname)
+    }
     api.get('/api/subscription/me')
       .then(({ data }) => { setSub(data); if (data.currency === 'USD') setCountry('INTL') })
       .catch(setError)
   }, [])
 
-  async function payMpesa() {
+  async function copyText(label, value) {
+    try { await navigator.clipboard.writeText(value); setCopied(label) }
+    catch { setCopied('') }
+    setTimeout(() => setCopied(''), 2000)
+  }
+
+  async function submitManual() {
     setPaying(true); setPayMessage('')
     try {
-      const { data } = await api.post('/api/subscription/mpesa/stk', { phone, plan })
-      setPayMessage(data.message || 'Check your phone and enter M-Pesa PIN')
-      const checkout = data.checkout_request_id
-      for (let i = 0; i < 20; i++) {
-        await new Promise((r) => setTimeout(r, 3000))
-        const { data: st } = await api.get(`/api/subscription/mpesa/status/${checkout}`)
-        if (st.payment_status === 'success') {
-          setSub(st.subscription); setPayMessage('Payment received. Premium active.'); break
-        }
-        if (st.payment_status === 'failed') { setPayMessage('Payment failed or cancelled. Try again.'); break }
-        if (i === 19) setPayMessage('Still waiting. If you paid, refresh this page in a minute.')
-      }
+      const { data } = await api.post('/api/subscription/mpesa/manual', { code: code.trim().toUpperCase(), plan })
+      setPayMessage(data.message || 'Payment submitted. We will verify it and activate Premium.')
+      setCode('')
     } catch (e) {
       setPayMessage(getErrorMessage(e))
     } finally { setPaying(false) }
@@ -47,7 +72,7 @@ export function PricingPage() {
   async function payPaypal() {
     setPaying(true); setPayMessage('')
     try {
-      const { data } = await api.post('/api/subscription/paypal/subscribe', { plan })
+      const { data } = await api.post('/api/subscription/paypal/subscribe', { plan }, { timeout: 60000 })
       localStorage.setItem('paypal_sub_id', data.subscription_id)
       window.location.href = data.approval_url
     } catch (e) { setPayMessage(getErrorMessage(e)); setPaying(false) }
@@ -93,23 +118,39 @@ export function PricingPage() {
           {PLANS[country].currency} {price.toLocaleString()}
           <span className="text-sm font-semibold text-muted"> / {plan === 'monthly' ? 'month' : 'year'}</span>
         </p>
-        {country === 'KE' ? (
-          <div className="mt-5 grid gap-2">
-            <input className="field" inputMode="tel" autoComplete="tel" placeholder="M-Pesa number e.g. 0712345678"
-              value={phone} onChange={(e) => setPhone(e.target.value)} />
-            <button onClick={payMpesa} disabled={paying || phone.trim().length < 9}
-              className="min-h-11 rounded-xl bg-brand-strong px-5 text-sm font-semibold text-white disabled:opacity-50">
-              {paying ? 'Waiting for M-Pesa PIN…' : `Pay KES ${price.toLocaleString()} with M-Pesa`}
-            </button>
-            {payMessage && <p className="text-sm text-muted">{payMessage}</p>}
-          </div>
+          {country === 'KE' ? (
+            <div className="mt-5 grid gap-3">
+              <div className="rounded-xl bg-brand-soft p-4 text-sm text-ink">
+                <p className="font-semibold">Pay with M-PESA</p>
+                <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted">
+                  <li>Open M-PESA, select <b>Lipa na M-PESA</b>, then <b>Pay Bill</b></li>
+                  <li>Business Number: <b>222111</b></li>
+                  <li>Account Number: <b>058000030621</b></li>
+                  <li>Amount: <b>KES {price.toLocaleString()}</b></li>
+                  <li>Enter your M-PESA PIN in M-PESA and confirm</li>
+                </ol>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" onClick={() => copyText('paybill', '222111')} className="min-h-11 rounded-xl bg-surface px-4 text-xs font-semibold text-brand">{copied === 'paybill' ? 'Copied' : 'Copy 222111'}</button>
+                  <button type="button" onClick={() => copyText('account', '058000030621')} className="min-h-11 rounded-xl bg-surface px-4 text-xs font-semibold text-brand">{copied === 'account' ? 'Copied' : 'Copy account number'}</button>
+                  <button type="button" onClick={() => copyText('amount', String(price))} className="min-h-11 rounded-xl bg-surface px-4 text-xs font-semibold text-brand">{copied === 'amount' ? 'Copied' : 'Copy amount'}</button>
+                </div>
+              </div>
+              <input className="field uppercase" autoComplete="off" maxLength={10} placeholder="M-PESA confirmation code e.g. QK12ABC345"
+                value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
+              <button onClick={submitManual} disabled={paying || code.trim().length !== 10}
+                className="min-h-11 rounded-xl bg-brand-strong px-5 text-sm font-semibold text-white disabled:opacity-50">
+                {paying ? 'Submitting...' : 'Submit for verification'}
+              </button>
+              <p className="text-xs text-muted">Do not enter your M-PESA PIN here. We will never ask for it. Premium activates after we verify your payment.</p>
+              {payMessage && <p className="text-sm text-muted">{payMessage}</p>}
+            </div>
         ) : (
           <div className="mt-5 grid gap-2">
-            {PLANS[country].methods.map((m) => (
-              <button key={m} disabled className="min-h-11 rounded-xl bg-brand-strong px-5 text-sm font-semibold text-white opacity-50">
-                Pay with {m} (coming next step)
-              </button>
-            ))}
+            <button onClick={payPaypal} disabled={paying}
+              className="min-h-11 rounded-xl bg-brand-strong px-5 text-sm font-semibold text-white disabled:opacity-50">
+              {paying ? 'Redirecting to PayPal…' : `Pay USD ${price.toLocaleString()} with PayPal`}
+            </button>
+            {payMessage && <p className="text-sm text-muted">{payMessage}</p>}
           </div>
         )}
         <p className="mt-3 text-xs text-muted">7-day free trial, no payment upfront. 3-day grace period after expiry.</p>

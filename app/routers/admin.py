@@ -1,4 +1,5 @@
 import hmac
+import json
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -13,6 +14,7 @@ from app.models import (
     Incident,
     IncidentStatus,
     IncidentType,
+    Payment,
     Route,
     TrafficStatus,
     TrafficUpdate,
@@ -353,3 +355,44 @@ async def simulate_session(
         "status": "ok",
         "route": route_to_live(route).model_dump(mode="json"),
     }
+
+
+@router.get("/manual-payments")
+def list_manual_payments(db: Session = Depends(get_db), _: User = Depends(get_current_admin)):
+    rows = db.scalars(select(Payment).where(
+        Payment.provider_tx_id.like("MANUAL-%")).order_by(Payment.id.desc())).all()
+    out = []
+    for pay in rows:
+        user = db.get(User, pay.user_id)
+        meta = json.loads(pay.raw_payload or "{}")
+        out.append({"id": pay.id, "user_id": pay.user_id,
+                    "email": user.email if user else None,
+                    "name": user.full_name if user else None,
+                    "code": meta.get("receipt"), "plan": meta.get("plan"),
+                    "amount": pay.amount_minor // 100, "currency": pay.currency,
+                    "status": pay.status, "created_at": pay.created_at.isoformat()})
+    return out
+
+@router.post("/manual-payments/{payment_id}/verify")
+def verify_manual_payment(payment_id: int, db: Session = Depends(get_db), _: User = Depends(get_current_admin)):
+    from app.routers.subscriptions import _complete_mpesa
+    payment = db.get(Payment, payment_id)
+    if not payment or not payment.provider_tx_id.startswith("MANUAL-"):
+        raise HTTPException(404, "Manual payment not found")
+    if payment.status == "success":
+        return {"status": "success", "message": "Already verified"}
+    if payment.status != "pending_verification":
+        raise HTTPException(409, f"Cannot verify a payment with status {payment.status}")
+    meta = json.loads(payment.raw_payload or "{}")
+    _complete_mpesa(db, payment, receipt=meta.get("receipt"))
+    return {"status": "success", "message": "Payment verified. Premium activated."}
+
+@router.post("/manual-payments/{payment_id}/reject")
+def reject_manual_payment(payment_id: int, db: Session = Depends(get_db), _: User = Depends(get_current_admin)):
+    payment = db.get(Payment, payment_id)
+    if not payment or not payment.provider_tx_id.startswith("MANUAL-"):
+        raise HTTPException(404, "Manual payment not found")
+    if payment.status != "pending_verification":
+        raise HTTPException(409, f"Cannot reject a payment with status {payment.status}")
+    payment.status = "failed"; db.commit()
+    return {"status": "failed", "message": "Payment rejected"}

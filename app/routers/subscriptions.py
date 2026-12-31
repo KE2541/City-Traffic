@@ -1,4 +1,5 @@
 import json
+import re
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -105,6 +106,44 @@ async def mpesa_callback(secret: str, request: Request, db: Session = Depends(ge
             payment.status = "failed"; db.commit()
     return {"ResultCode": 0, "ResultDesc": "Accepted"}
 
+
+
+class MpesaManualIn(BaseModel):
+    code: str
+    plan: str = "monthly"
+
+@router.post("/mpesa/manual")
+def mpesa_manual(body: MpesaManualIn, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    if body.plan not in ("monthly", "yearly"):
+        raise HTTPException(422, "Invalid plan")
+    code = body.code.strip().upper()
+    if not re.fullmatch(r"[A-Z0-9]{10}", code):
+        raise HTTPException(422, "Enter the 10-character M-PESA confirmation code from your SMS")
+    tx_id = f"MANUAL-{code}"
+    existing = db.scalar(select(Payment).where(Payment.provider_tx_id == tx_id))
+    if existing:
+        raise HTTPException(409, "This M-PESA code has already been submitted")
+    currency, amount_minor = price_for("KE", body.plan)
+    payment = Payment(user_id=current_user.id, provider=PaymentProvider.MPESA,
+                      provider_tx_id=tx_id, amount_minor=amount_minor, currency=currency,
+                      status="pending_verification",
+                      raw_payload=json.dumps({"plan": body.plan, "method": "manual_paybill",
+                                              "paybill": "222111", "account": "058000030621",
+                                              "receipt": code}))
+    db.add(payment); db.commit(); db.refresh(payment)
+    return {"payment_id": payment.id, "payment_status": payment.status,
+            "message": "Payment submitted. We will verify it and activate Premium."}
+
+@router.get("/mpesa/manual/latest")
+def mpesa_manual_latest(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    payment = db.scalar(select(Payment).where(
+        Payment.user_id == current_user.id,
+        Payment.provider_tx_id.like("MANUAL-%")).order_by(Payment.id.desc()))
+    if not payment:
+        return {"payment_status": None}
+    meta = json.loads(payment.raw_payload or "{}")
+    return {"payment_id": payment.id, "payment_status": payment.status,
+            "code": meta.get("receipt"), "plan": meta.get("plan")}
 
 class PaypalIn(BaseModel):
     plan: str = "monthly"
