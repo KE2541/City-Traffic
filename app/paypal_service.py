@@ -19,7 +19,6 @@ async def create_subscription(user, plan: str):
         r = await c.post(f"{BASE}/v1/billing/subscriptions",
             headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
             json={"plan_id": plan_id, "custom_id": str(user.id),
-                  "subscriber": {"email_address": user.email},
                   "application_context": {
                       "brand_name": "City Traffic Updates",
                       "return_url": f"{settings.frontend_base_url}/pricing?paypal=success",

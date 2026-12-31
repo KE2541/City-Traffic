@@ -15,7 +15,7 @@ from app.config import settings
 from app.database import Base, SessionLocal, engine
 from app.envelope import JSONEnvelopeMiddleware
 from app.ip_ban import IPBanMiddleware
-from app.routers import admin, auth, incidents, mobile, pages, subscriptions, traffic
+from app.routers import admin, auth, incidents, mobile, subscriptions, traffic
 from app.security_headers import SecurityHeadersMiddleware
 from app.seed import (
     ensure_admin_user,
@@ -23,7 +23,6 @@ from app.seed import (
     ensure_incident_data,
     ensure_traffic_data,
 )
-from app.templating import templates
 from app.ws import router as ws_router
 
 logger = logging.getLogger(__name__)
@@ -32,21 +31,6 @@ APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
 DOCS_DIR = STATIC_DIR / "docs"
 
-ERROR_TITLES = {
-    400: "Bad request",
-    403: "Access denied",
-    404: "Page not found",
-    422: "Check your input",
-    500: "Something went wrong",
-}
-
-ERROR_MESSAGES = {
-    400: "The request could not be understood. Please try again.",
-    403: "You do not have permission to view this page.",
-    404: "The page you are looking for does not exist or has moved.",
-    422: "Some of the information provided is invalid.",
-    500: "An unexpected error occurred. Please try again in a moment.",
-}
 
 FIELD_LABELS = {
     "full_name": "Full name",
@@ -114,7 +98,6 @@ def swagger_oauth2_redirect():
 
 app.include_router(auth.router)
 app.include_router(subscriptions.router)
-app.include_router(pages.router)
 app.include_router(traffic.router)
 app.include_router(incidents.router)
 app.include_router(mobile.router)
@@ -141,45 +124,8 @@ def _is_api_request(request: Request) -> bool:
     return request.url.path.startswith("/api/")
 
 
-def _wants_error_page(request: Request) -> bool:
-    return (
-        request.method == "GET"
-        and not _is_api_request(request)
-        and not request.url.path.startswith("/auth")
-        and not request.url.path.startswith("/ws/")
-        and _prefers_html(request)
-    )
-
-
-def _error_response(
-    request: Request,
-    status_code: int,
-    detail,
-    headers: dict[str, str] | None = None,
-):
-    if not _wants_error_page(request):
-        return JSONResponse(
-            status_code=status_code,
-            content={"detail": detail},
-            headers=headers,
-        )
-
-    message = detail if isinstance(detail, str) and detail else ERROR_MESSAGES.get(
-        status_code, "An unexpected error occurred."
-    )
-    return templates.TemplateResponse(
-        request,
-        "error.html",
-        {
-            "user": None,
-            "status_code": status_code,
-            "title": ERROR_TITLES.get(status_code, "Something went wrong"),
-            "message": message,
-        },
-        status_code=status_code,
-        headers=headers,
-    )
-
+def _error_response(request, status_code, detail, headers=None):
+    return JSONResponse(status_code=status_code, content={"detail": detail}, headers=headers)
 
 def _format_validation_error(exc: RequestValidationError) -> str:
     errors = exc.errors()
@@ -232,3 +178,19 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
         "Unhandled error on %s %s", request.method, request.url.path, exc_info=exc
     )
     return _error_response(request, 500, None)
+
+
+DIST_DIR = APP_DIR.parent / "frontend" / "dist"
+if (DIST_DIR / "assets").is_dir():
+    app.mount("/assets", StaticFiles(directory=str(DIST_DIR / "assets")), name="assets")
+
+@app.api_route("/{path:path}", methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)
+def spa(path: str, request: Request):
+    if request.method not in ("GET", "HEAD"):
+        return JSONResponse({"detail": "Not found"}, status_code=404)
+    if path.startswith(("api/", "auth/", "static/", "docs", "redoc", "health", "ws")):
+        return JSONResponse({"detail": "Not found"}, status_code=404)
+    candidate = (DIST_DIR / path).resolve()
+    if path and candidate.is_file() and DIST_DIR.resolve() in candidate.parents:
+        return FileResponse(candidate)
+    return FileResponse(DIST_DIR / "index.html", media_type="text/html")

@@ -1,4 +1,4 @@
-﻿from datetime import timedelta
+from datetime import timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -31,7 +31,6 @@ from app.security import (
     verify_password,
 )
 from app.subscription_service import get_or_create_trial
-from app.templating import templates
 
 from app.utils import safe_next_path
 
@@ -152,22 +151,8 @@ def _validation_message(exc: ValidationError) -> str:
     return message
 
 
-def _login_error(
-    request: Request,
-    message: str,
-    form: dict[str, Any],
-    next_url: str,
-    status_code: int = status.HTTP_401_UNAUTHORIZED,
-    headers: dict[str, str] | None = None,
-):
-    return templates.TemplateResponse(
-        request,
-        "login.html",
-        {"user": None, "error": message, "form": form, "next": next_url},
-        status_code=status_code,
-        headers=headers,
-    )
-
+def _login_error(request, message, form, next_url, status_code=status.HTTP_401_UNAUTHORIZED, headers=None):
+    return JSONResponse({"detail": message}, status_code=status_code, headers=headers)
 
 def _login_failure(
     request: Request,
@@ -197,23 +182,11 @@ def _login_failure(
     return _login_error(request, message, data, next_url)
 
 
-def _signup_error(request: Request, message: str, form: dict[str, Any], next_url: str, status_code: int = status.HTTP_400_BAD_REQUEST):
-    return templates.TemplateResponse(
-        request,
-        "signup.html",
-        {"user": None, "error": message, "form": form, "next": next_url},
-        status_code=status_code,
-    )
+def _signup_error(request, message, form, next_url, status_code=status.HTTP_400_BAD_REQUEST):
+    return JSONResponse({"detail": message}, status_code=status_code)
 
-
-def _password_message_response(request: Request, template: str, *, error: str | None = None, message: str | None = None, status_code: int = 200, **ctx):
-    return templates.TemplateResponse(
-        request,
-        template,
-        {"user": ctx.pop("user", None), "error": error, "message": message, **ctx},
-        status_code=status_code,
-    )
-
+def _password_message_response(request, template, *, error=None, message=None, status_code=200, **ctx):
+    return JSONResponse({"detail": error or message}, status_code=status_code)
 
 def _issue_password_reset(user: User, db: Session) -> str:
     now = utcnow()

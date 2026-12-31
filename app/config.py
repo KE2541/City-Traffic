@@ -1,7 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -80,6 +80,24 @@ class Settings(BaseSettings):
         if url.startswith("sqlite") and "sqlite:///" in url and ":memory:" not in url:
             return url
         return url
+
+    @model_validator(mode="after")
+    def reject_insecure_production(self):
+        if self.environment.lower() != "production":
+            return self
+        weak = ("change-me", "dev-", "insecure")
+        problems = []
+        for name in ("secret_key", "admin_api_key", "admin_password"):
+            value = getattr(self, name)
+            if any(w in value.lower() for w in weak) or value == "Admin1234!":
+                problems.append(f"{name} is a known default")
+        if len(self.secret_key) < 32:
+            problems.append("secret_key must be at least 32 characters")
+        if len(self.admin_password) < 12:
+            problems.append("admin_password must be at least 12 characters")
+        if problems:
+            raise ValueError("Insecure production config: " + "; ".join(problems))
+        return self
 
 
 @lru_cache

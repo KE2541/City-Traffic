@@ -1,4 +1,4 @@
-﻿services:
+services:
   db:
     image: postgres:16-alpine
     environment:
@@ -25,7 +25,7 @@
       APP_NAME: City Traffic Updates
       ENVIRONMENT: production
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8000}
-      SECRET_KEY: ${SECRET_KEY:-change-me-with-a-long-random-secret}
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
       ALGORITHM: HS256
       ACCESS_TOKEN_EXPIRE_MINUTES: "30"
       REFRESH_TOKEN_EXPIRE_DAYS: "7"
@@ -42,8 +42,8 @@
       TRUST_PROXY_HEADERS: ${TRUST_PROXY_HEADERS:-false}
       DATABASE_URL: ${APP_DATABASE_URL:-postgresql+psycopg://traffic:traffic@db:5432/traffic}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@citytraffic.app}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-change-me-with-a-strong-admin-password}
-      ADMIN_API_KEY: ${ADMIN_API_KEY:-change-me-with-a-long-random-admin-key}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:?set ADMIN_API_KEY in .env}
 
       TRAFFIC_SIMULATION_INTERVAL_SECONDS: "60"
     ports:

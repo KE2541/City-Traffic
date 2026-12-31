@@ -177,6 +177,12 @@ async def paypal_subscribe(body: PaypalIn, db: Session = Depends(get_db), curren
     db.commit()
     return {"subscription_id": result["id"], "approval_url": approval}
 
+@router.get("/paypal/latest")
+async def paypal_latest(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    payment = db.scalar(select(Payment).where(Payment.provider==PaymentProvider.PAYPAL,
+        Payment.user_id==current_user.id).order_by(Payment.id.desc()))
+    return {"subscription_id": payment.provider_tx_id if payment else None}
+
 @router.get("/paypal/status/{sub_id}")
 async def paypal_status(sub_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     payment = db.scalar(select(Payment).where(Payment.provider_tx_id==sub_id, Payment.user_id==current_user.id))
