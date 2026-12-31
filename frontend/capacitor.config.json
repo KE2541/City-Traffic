@@ -1,5 +1,5 @@
 {
-  "appId": "com.citytraffic.app",
+  "appId": "com.timexaudiovisual.citytraffic",
   "appName": "City Traffic Updates",
   "webDir": "dist",
   "bundledWebRuntime": false,

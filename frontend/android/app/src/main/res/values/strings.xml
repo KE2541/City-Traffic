@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">City Traffic Updates</string>
     <string name="title_activity_main">City Traffic Updates</string>
-    <string name="package_name">com.citytraffic.app</string>
-    <string name="custom_url_scheme">com.citytraffic.app</string>
+    <string name="package_name">com.timexaudiovisual.citytraffic</string>
+    <string name="custom_url_scheme">com.timexaudiovisual.citytraffic</string>
 </resources>

@@ -1,4 +1,4 @@
-package com.citytraffic.app;
+package com.timexaudiovisual.citytraffic;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

@@ -16,3 +16,4 @@ requirements_backup.txt
 .env.*
 !.env.example
 *.bak*
+.venv-linux/
